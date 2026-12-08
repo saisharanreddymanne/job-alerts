@@ -321,6 +321,13 @@ def main():
             except Exception as e:
                 print("  notify failed:", e)
 
+    if os.environ.get("TEST_NOTIFY") == "true" and not first_run:
+        try:
+            notify({"company": "job-alerts", "title": f"Test: watcher is running. {len(matches)} matching roles tracked, {len(new)} new this run.",
+                    "location": "Real alerts arrive as new roles open.", "url": f"https://github.com/{os.environ.get('GITHUB_REPOSITORY', '')}/actions"})
+        except Exception as e:
+            print("  test notify failed:", e)
+
     seen.update(j["id"] for j in matches)
     with open(SEEN_FILE, "w") as f:
         json.dump(sorted(seen), f)

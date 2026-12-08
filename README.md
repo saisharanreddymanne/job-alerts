@@ -8,7 +8,7 @@ This checks career sites every 5 minutes and sends a phone notification for each
 2. **GitHub:** create a new **public** repository and upload everything in this folder, including the hidden `.github` folder.
    Use a public repo because Actions minutes are free there. A private repo would use about 8,600 minutes a month, and the free plan includes 2,000. The repo holds only code and keywords. Your topic name stays in a secret.
 3. Go to **Settings → Secrets and variables → Actions → New repository secret**. Set the name to `NTFY_TOPIC` and the value to your topic name.
-4. Go to **Actions → Job alerts → Run workflow** to run it once by hand.
+4. Go to **Actions → Job alerts → Run workflow** to run it once by hand. Every manual run also sends a test ping, so you can confirm notifications work.
    The first run sends one "Watcher is live" message and saves every current match as already seen. After that, you get one ping per **new** role. Tap the ping to open the job.
 
 ## Customize (`config.json`)
