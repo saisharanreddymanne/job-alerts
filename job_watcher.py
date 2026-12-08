@@ -177,6 +177,48 @@ def fetch_lever(co):
             html_to_text(l.get("content", "")) for l in (j.get("lists") or [])),
     } for j in data]
 
+def fetch_ashby(co):
+    data = http_json(f"https://api.ashbyhq.com/posting-api/job-board/{co['board']}")
+    out = []
+    for j in data.get("jobs", []):
+        if not j.get("isListed", True):
+            continue
+        country = (((j.get("address") or {}).get("postalAddress") or {}).get("addressCountry") or "")
+        locs = [f"{j.get('location', '')}, {country}".strip(", ")] + [
+            (s.get("location") or "") for s in (j.get("secondaryLocations") or [])]
+        out.append({
+            "id": f"ashby:{co['board']}:{j['id']}",
+            "company": co["name"],
+            "title": j.get("title", ""),
+            "location": "; ".join(l for l in locs if l)[:200],
+            "url": j.get("jobUrl", ""),
+            "posted": j.get("publishedAt", ""),
+            "desc": j.get("descriptionPlain", ""),
+        })
+    return out
+
+
+def fetch_oracle(cfg):
+    out = []
+    for q in cfg.get("oracle", {}).get("queries", []):
+        url = ("https://eeho.fa.us2.oraclecloud.com/hcmRestApi/resources/latest/recruitingCEJobRequisitions"
+               "?onlyData=true&expand=requisitionList&finder=findReqs;siteNumber=CX_45001,"
+               f"keyword={urllib.parse.quote(q)},sortBy=POSTING_DATES_DESC,limit=25")
+        items = http_json(url).get("items") or [{}]
+        for j in items[0].get("requisitionList", []):
+            out.append({
+                "id": f"oracle:{j['Id']}",
+                "company": "Oracle",
+                "title": j.get("Title", ""),
+                "location": j.get("PrimaryLocation", "") + (", US" if j.get("PrimaryLocationCountry") == "US" else ""),
+                "url": f"https://careers.oracle.com/jobs/#en/sites/jobsearch/job/{j['Id']}",
+                "posted": j.get("PostedDate", ""),
+                "desc": (j.get("ShortDescriptionStr") or "") + " " + (j.get("ExternalQualificationsStr") or ""),
+            })
+        time.sleep(1)
+    return out
+
+
 def http_text(url, timeout=25):
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "en-US"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -273,8 +315,8 @@ def fetch_netflix(cfg):
 
 def collect(cfg):
     tasks = [("Amazon", lambda: fetch_amazon(cfg))]
-    for name, fn in (("Google", fetch_google), ("Apple", fetch_apple),
-                     ("Microsoft", fetch_microsoft), ("Netflix", fetch_netflix)):
+    for name, fn in (("Google", fetch_google), ("Apple", fetch_apple), ("Microsoft", fetch_microsoft),
+                     ("Netflix", fetch_netflix), ("Oracle", fetch_oracle)):
         if cfg.get(name.lower(), {}).get("enabled"):
             tasks.append((name, lambda fn=fn: fn(cfg)))
     texts = cfg.get("workday_search_texts") or [cfg.get("workday_search_text", "")]
@@ -290,18 +332,21 @@ def collect(cfg):
         tasks.append((b["name"], lambda b=b: fetch_greenhouse(b)))
     for c in cfg.get("lever", []):
         tasks.append((c["name"], lambda c=c: fetch_lever(c)))
+    for c in cfg.get("ashby", []):
+        tasks.append((c["name"], lambda c=c: fetch_ashby(c)))
 
-    all_jobs, failed = [], []
+    all_jobs, failed, ok = [], [], []
     for name, fn in tasks:
         try:
             jobs = fn()
             all_jobs.extend(jobs)
+            ok.append(name)
             print(f"  ok   {name:<14} {len(jobs)} jobs")
         except Exception as e:  # one broken site must not stop the rest
             failed.append(name)
             print(f"  FAIL {name:<14} {type(e).__name__}: {e}")
     unique = {j["id"]: j for j in all_jobs}  # same job can come back from several searches
-    return list(unique.values()), failed
+    return list(unique.values()), failed, ok
 
 
 
@@ -403,15 +448,27 @@ def main():
         return
 
     first_run = not os.path.exists(SEEN_FILE)
-    seen = set()
+    seen, seeded = set(), set()
     if not first_run:
         with open(SEEN_FILE) as f:
-            seen = set(json.load(f))
+            state = json.load(f)
+        if isinstance(state, list):          # older format: list of ids
+            seen = set(state)
+            seeded = {"Amazon", "Google", "Apple", "Microsoft", "Netflix", "Salesforce", "Adobe", "NVIDIA",
+                      "Stripe", "Airbnb", "Databricks"}
+        else:
+            seen, seeded = set(state["ids"]), set(state["companies"])
 
     print("Fetching jobs...")
-    jobs, failed = collect(cfg)
+    jobs, failed, ok = collect(cfg)
     matches = [j for j in jobs if title_matches(j["title"], cfg) and location_ok(j["location"], cfg)]
     new = [j for j in matches if j["id"] not in seen]
+    # A company checked successfully for the first time: save its current openings quietly
+    fresh = [j for j in new if j["company"] not in seeded]
+    if fresh and not first_run:
+        print(f"Newly added companies - saving {len(fresh)} existing roles without alerts: "
+              + ", ".join(sorted({j['company'] for j in fresh})))
+    new = [j for j in new if j["company"] in seeded]
     print(f"{len(jobs)} jobs fetched, {len(matches)} match, {len(new)} new")
 
     if first_run:
@@ -448,8 +505,9 @@ def main():
             print("  test notify failed:", e)
 
     seen.update(j["id"] for j in matches)
+    seeded.update(ok)
     with open(SEEN_FILE, "w") as f:
-        json.dump(sorted(seen), f)
+        json.dump({"ids": sorted(seen), "companies": sorted(seeded)}, f)
 
     if failed and not jobs:
         sys.exit("Every source failed - check network/endpoints.")

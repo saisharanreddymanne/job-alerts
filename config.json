@@ -122,6 +122,15 @@
       "analytics"
     ]
   },
+  "oracle": {
+    "enabled": true,
+    "queries": [
+      "data analyst",
+      "business intelligence",
+      "product analyst",
+      "business analyst"
+    ]
+  },
   "workday_search_texts": [
     "analyst",
     "business intelligence"
@@ -134,31 +143,130 @@
       "site": "NVIDIAExternalCareerSite"
     },
     {
+      "name": "Broadcom",
+      "host": "broadcom.wd1.myworkdayjobs.com",
+      "tenant": "broadcom",
+      "site": "External_Career"
+    },
+    {
       "name": "Salesforce",
       "host": "salesforce.wd12.myworkdayjobs.com",
       "tenant": "salesforce",
       "site": "External_Career_Site"
     },
     {
+      "name": "Cisco",
+      "host": "cisco.wd5.myworkdayjobs.com",
+      "tenant": "cisco",
+      "site": "Cisco_Careers"
+    },
+    {
       "name": "Adobe",
       "host": "adobe.wd5.myworkdayjobs.com",
       "tenant": "adobe",
       "site": "external_experienced"
+    },
+    {
+      "name": "Intuit",
+      "host": "intuit.wd1.myworkdayjobs.com",
+      "tenant": "intuit",
+      "site": "IntuitExternal"
+    },
+    {
+      "name": "Intel",
+      "host": "intel.wd1.myworkdayjobs.com",
+      "tenant": "intel",
+      "site": "External"
+    },
+    {
+      "name": "PayPal",
+      "host": "paypal.wd1.myworkdayjobs.com",
+      "tenant": "paypal",
+      "site": "jobs"
+    },
+    {
+      "name": "Workday",
+      "host": "workday.wd5.myworkdayjobs.com",
+      "tenant": "workday",
+      "site": "Workday"
     }
   ],
   "greenhouse": [
-    {
-      "name": "Stripe",
-      "board": "stripe"
-    },
     {
       "name": "Airbnb",
       "board": "airbnb"
     },
     {
+      "name": "DoorDash",
+      "board": "doordashusa"
+    },
+    {
+      "name": "Stripe",
+      "board": "stripe"
+    },
+    {
       "name": "Databricks",
       "board": "databricks"
+    },
+    {
+      "name": "Anthropic",
+      "board": "anthropic"
+    },
+    {
+      "name": "Block",
+      "board": "block"
+    },
+    {
+      "name": "Pinterest",
+      "board": "pinterest"
+    },
+    {
+      "name": "Coinbase",
+      "board": "coinbase"
+    },
+    {
+      "name": "Datadog",
+      "board": "datadog"
+    },
+    {
+      "name": "Cloudflare",
+      "board": "cloudflare"
+    },
+    {
+      "name": "Reddit",
+      "board": "reddit"
+    },
+    {
+      "name": "Figma",
+      "board": "figma"
+    },
+    {
+      "name": "Roblox",
+      "board": "roblox"
+    },
+    {
+      "name": "Instacart",
+      "board": "instacart"
     }
   ],
-  "lever": []
+  "lever": [
+    {
+      "name": "Palantir",
+      "company": "palantir"
+    },
+    {
+      "name": "Spotify",
+      "company": "spotify"
+    }
+  ],
+  "ashby": [
+    {
+      "name": "OpenAI",
+      "board": "openai"
+    },
+    {
+      "name": "Snowflake",
+      "board": "snowflake"
+    }
+  ]
 }
