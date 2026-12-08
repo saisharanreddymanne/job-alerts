@@ -23,7 +23,11 @@ This checks big-tech career sites every 5 minutes, **weekdays 6 AM–8 PM Pacifi
   - **Workday:** for `<host>/en-US/<site>`, the `tenant` is the first part of the host.
 
 ## Companies
-Amazon, Google, Apple, Microsoft, Netflix, Salesforce, Stripe, Airbnb and Databricks. NVIDIA and Adobe are included but often block automated requests. Meta doesn't offer a feed this script can read.
+Checked every run (30): Amazon, Google, Apple, Microsoft, Netflix, Oracle, Salesforce, Workday, Airbnb, DoorDash, Stripe, Databricks, Anthropic, OpenAI, Snowflake, Palantir, Spotify, Block, Pinterest, Coinbase, Datadog, Cloudflare, Reddit, Figma, Roblox, Instacart, Lyft, Robinhood, MongoDB and Dropbox.
+
+Checked in rotation, best effort (their Workday sites often rate-limit): NVIDIA, Broadcom, Cisco, Adobe, Intuit, Intel and PayPal. Salesforce and Workday are also in this rotation.
+
+Not possible: Meta, Tesla, IBM, AMD, Qualcomm, Uber and ServiceNow don't offer a feed this script can read. Set up job alerts on their careers sites instead.
 
 ## Good to know
 - GitHub doesn't guarantee schedule timing. Runs are often 5 to 15 minutes late.

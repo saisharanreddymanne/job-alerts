@@ -319,15 +319,16 @@ def collect(cfg):
                      ("Netflix", fetch_netflix), ("Oracle", fetch_oracle)):
         if cfg.get(name.lower(), {}).get("enabled"):
             tasks.append((name, lambda fn=fn: fn(cfg)))
-    texts = cfg.get("workday_search_texts") or [cfg.get("workday_search_text", "")]
-    def wd(s):
-        out = []
-        for t in texts:
-            time.sleep(2)
-            out.extend(fetch_workday(s, t))
-        return out
-    for s in cfg.get("workday", []):
-        tasks.append((s["name"], lambda s=s: wd(s)))
+    # Workday sites rate-limit quickly, so each run checks only a few (company, search) pairs,
+    # rotating so every pair is covered every few runs.
+    texts = cfg.get("workday_search_texts") or [""]
+    pairs = [(s, t) for s in cfg.get("workday", []) for t in texts]
+    per_run = cfg.get("workday_checks_per_run", 4)
+    if pairs:
+        start = (int(time.time() // 300) * per_run) % len(pairs)
+        chosen = [pairs[(start + i) % len(pairs)] for i in range(min(per_run, len(pairs)))]
+        for s, t in chosen:
+            tasks.append((f"{s['name']} ({t})", lambda s=s, t=t: (time.sleep(2), fetch_workday(s, t))[1]))
     for b in cfg.get("greenhouse", []):
         tasks.append((b["name"], lambda b=b: fetch_greenhouse(b)))
     for c in cfg.get("lever", []):

@@ -135,6 +135,7 @@
     "analyst",
     "business intelligence"
   ],
+  "workday_checks_per_run": 4,
   "workday": [
     {
       "name": "NVIDIA",
@@ -247,6 +248,22 @@
     {
       "name": "Instacart",
       "board": "instacart"
+    },
+    {
+      "name": "Lyft",
+      "board": "lyft"
+    },
+    {
+      "name": "Robinhood",
+      "board": "robinhood"
+    },
+    {
+      "name": "MongoDB",
+      "board": "mongodb"
+    },
+    {
+      "name": "Dropbox",
+      "board": "dropbox"
     }
   ],
   "lever": [
