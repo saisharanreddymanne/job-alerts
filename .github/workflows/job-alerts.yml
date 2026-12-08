@@ -7,6 +7,11 @@ on:
     - cron: "*/5 13-23 * * 1-5"
     - cron: "*/5 0-3 * * 2-6"
   workflow_dispatch:         # lets you run it by hand from the Actions tab
+    inputs:
+      test_ping:
+        description: "Send a test notification to your phone"
+        type: boolean
+        default: false
 
 concurrency:
   group: job-alerts
@@ -34,7 +39,7 @@ jobs:
       - name: Check career sites
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-          TEST_NOTIFY: ${{ github.event_name == 'workflow_dispatch' }}
+          TEST_NOTIFY: ${{ inputs.test_ping == true }}
         run: python job_watcher.py
 
       - name: Save seen jobs
