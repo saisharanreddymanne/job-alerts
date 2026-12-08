@@ -1,6 +1,6 @@
 # Job alerts
 
-This checks career sites every 5 minutes and sends a phone notification for each new role that matches your keywords.
+This checks big-tech career sites every 5 minutes, **weekdays 6 AM–8 PM Pacific**, and sends a phone notification for each new role that matches your keywords. You can change the days and hours under `active_hours` in `config.json`.
 
 ## Setup (about 5 minutes)
 
@@ -21,6 +21,9 @@ This checks career sites every 5 minutes and sends a phone notification for each
   - **Greenhouse:** if the jobs page URL looks like `boards.greenhouse.io/<board>`, add `{ "name": "...", "board": "<board>" }`.
   - **Lever:** for `jobs.lever.co/<company>`, add `{ "name": "...", "company": "<company>" }`.
   - **Workday:** for `<host>/en-US/<site>`, the `tenant` is the first part of the host.
+
+## Companies
+Amazon, Google, Apple, Microsoft, Netflix, Salesforce, Stripe, Airbnb and Databricks. NVIDIA and Adobe are included but often block automated requests. Meta doesn't offer a feed this script can read.
 
 ## Good to know
 - GitHub doesn't guarantee schedule timing. Runs are often 5 to 15 minutes late.

@@ -1,5 +1,17 @@
 {
   "_help": "Title must contain an include keyword and no exclude keyword (whole words). New matches are then checked against the job description: roles asking for more than max_years_required years are skipped. Set exclude_senior_titles to true to also drop every 'Senior'/'Sr' title.",
+  "active_hours": {
+    "timezone": "America/Los_Angeles",
+    "weekdays": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "start_hour": 6,
+    "end_hour": 20
+  },
   "include_keywords": [
     "business intelligence engineer",
     "bi engineer",
@@ -17,7 +29,11 @@
     "product data analyst",
     "data scientist, analytics",
     "data scientist - analytics",
-    "product data scientist"
+    "product data scientist",
+    "data scientist, product",
+    "product data science",
+    "business data analyst",
+    "bi developer"
   ],
   "exclude_keywords": [
     "intern",
@@ -63,7 +79,8 @@
   "countries": [
     "USA",
     "US",
-    "United States"
+    "United States",
+    "United States of America"
   ],
   "amazon": {
     "enabled": true,
@@ -74,6 +91,36 @@
       "business analyst"
     ],
     "country_code": "USA"
+  },
+  "google": {
+    "enabled": true,
+    "queries": [
+      "data analyst",
+      "business intelligence",
+      "product analyst",
+      "business analyst"
+    ]
+  },
+  "apple": {
+    "enabled": true,
+    "queries": [
+      "data analyst",
+      "business intelligence",
+      "analytics"
+    ]
+  },
+  "microsoft": {
+    "enabled": true,
+    "queries": [
+      "analyst"
+    ]
+  },
+  "netflix": {
+    "enabled": true,
+    "queries": [
+      "analyst",
+      "analytics"
+    ]
   },
   "workday_search_texts": [
     "analyst",
@@ -97,18 +144,6 @@
       "host": "adobe.wd5.myworkdayjobs.com",
       "tenant": "adobe",
       "site": "external_experienced"
-    },
-    {
-      "name": "Intel",
-      "host": "intel.wd1.myworkdayjobs.com",
-      "tenant": "intel",
-      "site": "External"
-    },
-    {
-      "name": "Capital One",
-      "host": "capitalone.wd12.myworkdayjobs.com",
-      "tenant": "capitalone",
-      "site": "Capital_One"
     }
   ],
   "greenhouse": [
@@ -123,28 +158,7 @@
     {
       "name": "Databricks",
       "board": "databricks"
-    },
-    {
-      "name": "Pinterest",
-      "board": "pinterest"
-    },
-    {
-      "name": "Robinhood",
-      "board": "robinhood"
-    },
-    {
-      "name": "Coinbase",
-      "board": "coinbase"
-    },
-    {
-      "name": "Lyft",
-      "board": "lyft"
     }
   ],
-  "lever": [
-    {
-      "name": "Palantir",
-      "company": "palantir"
-    }
-  ]
+  "lever": []
 }

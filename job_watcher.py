@@ -62,6 +62,13 @@ def title_matches(title, cfg):
 
 
 def location_ok(location, cfg):
+    """True if ANY of the job's locations (separated by ';') is in the US."""
+    if location and ";" in location:
+        return any(_one_location_ok(p, cfg) for p in location.split(";"))
+    return _one_location_ok(location, cfg)
+
+
+def _one_location_ok(location, cfg):
     countries = cfg.get("countries") or []
     if not countries or not location:
         return True
@@ -170,9 +177,106 @@ def fetch_lever(co):
             html_to_text(l.get("content", "")) for l in (j.get("lists") or [])),
     } for j in data]
 
+def http_text(url, timeout=25):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "en-US"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read().decode("utf-8", "replace")
+
+
+def fetch_google(cfg):
+    """Google Careers page embeds its results as JSON (AF_initDataCallback ds:1)."""
+    out = []
+    for q in cfg.get("google", {}).get("queries", []):
+        url = ("https://www.google.com/about/careers/applications/jobs/results?"
+               + urllib.parse.urlencode({"q": q, "location": "United States", "sort_by": "date"}))
+        page = http_text(url)
+        i = page.find("AF_initDataCallback({key: 'ds:1'")
+        if i < 0:
+            raise ValueError("Google page layout changed")
+        data, _ = json.JSONDecoder().raw_decode(page[page.find("data:", i) + 5:])
+        for j in (data[0] or []):
+            locs = [l[0] for l in (j[9] or []) if l]
+            out.append({
+                "id": f"google:{j[0]}",
+                "company": "Google",
+                "title": j[1],
+                "location": "; ".join(locs[:3]),
+                "url": f"https://www.google.com/about/careers/applications/jobs/results/{j[0]}",
+                "posted": "",
+                "desc": ((j[4] or [None, ""])[1] or "") + " " + ((j[19] or [None, ""])[1] or ""),
+            })
+        time.sleep(1)
+    return out
+
+
+def fetch_apple(cfg):
+    """Apple Jobs page embeds results in __staticRouterHydrationData."""
+    out = []
+    for q in cfg.get("apple", {}).get("queries", []):
+        url = ("https://jobs.apple.com/en-us/search?"
+               + urllib.parse.urlencode({"search": q, "sort": "newest", "location": "united-states-USA"}))
+        page = http_text(url)
+        m = re.search(r'__staticRouterHydrationData\s*=\s*JSON\.parse\(("(?:[^"\\]|\\.)*")\)', page)
+        if not m:
+            raise ValueError("Apple page layout changed")
+        d = json.loads(json.loads(m.group(1)))
+        for j in d["loaderData"]["search"]["searchResults"]:
+            locs = [f"{l.get('name')}, {l.get('countryName')}" for l in j.get("locations", [])]
+            out.append({
+                "id": f"apple:{j['positionId']}",
+                "company": "Apple",
+                "title": j.get("postingTitle", ""),
+                "location": "; ".join(locs[:3]),
+                "url": f"https://jobs.apple.com/en-us/details/{j['positionId']}/{j.get('transformedPostingTitle', '')}",
+                "posted": j.get("postDateInGMT", ""),
+                "desc": j.get("jobSummary", ""),
+            })
+        time.sleep(1)
+    return out
+
+
+def fetch_microsoft(cfg):
+    out = []
+    for q in cfg.get("microsoft", {}).get("queries", []):
+        url = ("https://apply.careers.microsoft.com/api/pcsx/search?"
+               + urllib.parse.urlencode({"domain": "microsoft.com", "query": q, "location": "United States",
+                                         "start": 0, "sort_by": "timestamp"}))
+        for j in http_json(url, retries=1).get("data", {}).get("positions", []):
+            out.append({
+                "id": f"msft:{j['id']}",
+                "company": "Microsoft",
+                "title": j.get("name", ""),
+                "location": "; ".join((j.get("standardizedLocations") or j.get("locations") or [])[:3]),
+                "url": f"https://apply.careers.microsoft.com/careers/job/{j['id']}",
+                "posted": j.get("postedTs", ""),
+            })
+    return out
+
+
+def fetch_netflix(cfg):
+    out = []
+    for q in cfg.get("netflix", {}).get("queries", []):
+        url = ("https://explore.jobs.netflix.net/api/apply/v2/jobs?"
+               + urllib.parse.urlencode({"domain": "netflix.com", "query": q, "sort_by": "timestamp"}))
+        for j in http_json(url).get("positions", []):
+            out.append({
+                "id": f"netflix:{j['id']}",
+                "company": "Netflix",
+                "title": j.get("name", ""),
+                "location": j.get("location", "").replace(",", ", "),
+                "url": j.get("canonicalPositionUrl") or f"https://explore.jobs.netflix.net/careers/job/{j['id']}",
+                "posted": j.get("t_create", ""),
+            })
+        time.sleep(1)
+    return out
+
 
 def collect(cfg):
     tasks = [("Amazon", lambda: fetch_amazon(cfg))]
+    for name, fn in (("Google", fetch_google), ("Apple", fetch_apple),
+                     ("Microsoft", fetch_microsoft), ("Netflix", fetch_netflix)):
+        if cfg.get(name.lower(), {}).get("enabled"):
+            tasks.append((name, lambda fn=fn: fn(cfg)))
     texts = cfg.get("workday_search_texts") or [cfg.get("workday_search_text", "")]
     def wd(s):
         out = []
@@ -279,9 +383,24 @@ def notify(job):
 
 
 # ---------------------------------------------------------------- main
+def in_active_hours(cfg):
+    """Only run on the configured days/hours (in your time zone). Manual runs always go."""
+    win = cfg.get("active_hours")
+    if not win or os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
+        return True
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    now = datetime.now(ZoneInfo(win.get("timezone", "America/Los_Angeles")))
+    days = win.get("weekdays", [0, 1, 2, 3, 4])  # Mon=0
+    return now.weekday() in days and win.get("start_hour", 6) <= now.hour < win.get("end_hour", 20)
+
+
 def main():
     with open(CONFIG_FILE) as f:
         cfg = json.load(f)
+    if not in_active_hours(cfg):
+        print("Outside active hours - nothing to do.")
+        return
 
     first_run = not os.path.exists(SEEN_FILE)
     seen = set()
@@ -332,7 +451,7 @@ def main():
     with open(SEEN_FILE, "w") as f:
         json.dump(sorted(seen), f)
 
-    if failed and len(failed) == len(cfg.get("workday", [])) + len(cfg.get("greenhouse", [])) + len(cfg.get("lever", [])) + 1:
+    if failed and not jobs:
         sys.exit("Every source failed - check network/endpoints.")
 
 
