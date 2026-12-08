@@ -1,0 +1,152 @@
+{
+  "_help": "Title must contain an include keyword and no exclude keyword (whole words). New matches are then checked against the job description: roles asking for more than max_years_required years are skipped. Set exclude_senior_titles to true to also drop every 'Senior'/'Sr' title.",
+  "include_keywords": [
+    "business intelligence engineer",
+    "bi engineer",
+    "bie",
+    "business intelligence analyst",
+    "bi analyst",
+    "data analyst",
+    "product analyst",
+    "analytics engineer",
+    "data analytics",
+    "business analyst",
+    "insights analyst",
+    "analytics analyst",
+    "reporting analyst",
+    "product data analyst",
+    "data scientist, analytics",
+    "data scientist - analytics",
+    "product data scientist"
+  ],
+  "exclude_keywords": [
+    "intern",
+    "internship",
+    "co-op",
+    "principal",
+    "staff",
+    "lead",
+    "director",
+    "manager",
+    "head",
+    "vp",
+    "architect",
+    "clinical",
+    "financial analyst",
+    "entry level",
+    "new grad"
+  ],
+  "exclude_senior_titles": false,
+  "max_years_required": 5,
+  "my_skills": [
+    "SQL",
+    "Python",
+    "BigQuery",
+    "Looker",
+    "LookML",
+    "Tableau",
+    "Power BI",
+    "QuickSight",
+    "PySpark",
+    "dbt",
+    "A/B testing",
+    "experimentation",
+    "funnel",
+    "KPI",
+    "dashboards",
+    "GCP",
+    "AWS",
+    "Athena",
+    "Pandas",
+    "statistics"
+  ],
+  "countries": [
+    "USA",
+    "US",
+    "United States"
+  ],
+  "amazon": {
+    "enabled": true,
+    "queries": [
+      "business intelligence engineer",
+      "data analyst",
+      "product analyst",
+      "business analyst"
+    ],
+    "country_code": "USA"
+  },
+  "workday_search_texts": [
+    "business intelligence",
+    "data analyst",
+    "product analyst",
+    "business analyst"
+  ],
+  "workday": [
+    {
+      "name": "NVIDIA",
+      "host": "nvidia.wd5.myworkdayjobs.com",
+      "tenant": "nvidia",
+      "site": "NVIDIAExternalCareerSite"
+    },
+    {
+      "name": "Salesforce",
+      "host": "salesforce.wd12.myworkdayjobs.com",
+      "tenant": "salesforce",
+      "site": "External_Career_Site"
+    },
+    {
+      "name": "Adobe",
+      "host": "adobe.wd5.myworkdayjobs.com",
+      "tenant": "adobe",
+      "site": "external_experienced"
+    },
+    {
+      "name": "Intel",
+      "host": "intel.wd1.myworkdayjobs.com",
+      "tenant": "intel",
+      "site": "External"
+    },
+    {
+      "name": "Capital One",
+      "host": "capitalone.wd12.myworkdayjobs.com",
+      "tenant": "capitalone",
+      "site": "Capital_One"
+    }
+  ],
+  "greenhouse": [
+    {
+      "name": "Stripe",
+      "board": "stripe"
+    },
+    {
+      "name": "Airbnb",
+      "board": "airbnb"
+    },
+    {
+      "name": "Databricks",
+      "board": "databricks"
+    },
+    {
+      "name": "Pinterest",
+      "board": "pinterest"
+    },
+    {
+      "name": "Robinhood",
+      "board": "robinhood"
+    },
+    {
+      "name": "Coinbase",
+      "board": "coinbase"
+    },
+    {
+      "name": "Lyft",
+      "board": "lyft"
+    }
+  ],
+  "lever": [
+    {
+      "name": "Palantir",
+      "company": "palantir"
+    }
+  ]
+}
