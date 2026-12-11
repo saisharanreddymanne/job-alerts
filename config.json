@@ -168,12 +168,6 @@
       "site": "external_experienced"
     },
     {
-      "name": "Intuit",
-      "host": "intuit.wd1.myworkdayjobs.com",
-      "tenant": "intuit",
-      "site": "IntuitExternal"
-    },
-    {
       "name": "Intel",
       "host": "intel.wd1.myworkdayjobs.com",
       "tenant": "intel",

@@ -11,6 +11,20 @@ This checks big-tech career sites every 5 minutes, **weekdays 6 AM–8 PM Pacifi
 4. Go to **Actions → Job alerts → Run workflow** to run it once by hand. To check that notifications work, tick **Send a test notification** before clicking Run.
    The first run sends one "Watcher is live" message and saves every current match as already seen. After that, you get one ping per **new** role. Tap the ping to open the job.
 
+## Reliable 5-minute timer (cron-job.org)
+GitHub's built-in scheduler skips most runs that are set for every 5 minutes. A free cron-job.org job starts the workflow on time instead.
+1. On GitHub, go to Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token.
+   - Choose **Only select repositories** and pick `job-alerts`.
+   - Under Repository permissions, set **Actions** to **Read and write**.
+   - Choose an expiration of up to 1 year, then copy the token.
+2. On cron-job.org, create an account, then click **Create cronjob**:
+   - **URL:** `https://api.github.com/repos/saisharanreddymanne/job-alerts/actions/workflows/job-alerts.yml/dispatches`
+   - **Schedule:** custom, every 5 minutes, Monday–Friday, hours 6–19, time zone America/Los_Angeles
+   - **Advanced → Request method:** POST
+   - **Headers:** `Authorization: Bearer <your token>`, `Accept: application/vnd.github+json`, `Content-Type: application/json`
+   - **Request body:** `{"ref":"main","inputs":{"respect_hours":"true"}}`
+3. Save, then click **Test run**. A response of **204** means it worked, and a new run appears under Actions.
+
 ## Customize (`config.json`)
 - `max_years_required` (default 5): skips roles whose description asks for more years than this. If the description doesn't say, the role is kept.
 - `exclude_senior_titles`: set to `true` to drop every Senior/Sr title regardless of years.

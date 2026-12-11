@@ -432,7 +432,9 @@ def notify(job):
 def in_active_hours(cfg):
     """Only run on the configured days/hours (in your time zone). Manual runs always go."""
     win = cfg.get("active_hours")
-    if not win or os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
+    manual = (os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
+              and os.environ.get("RESPECT_HOURS") != "true")
+    if not win or manual:
         return True
     from datetime import datetime
     from zoneinfo import ZoneInfo

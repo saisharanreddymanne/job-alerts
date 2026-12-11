@@ -1,9 +1,9 @@
-# schedule re-registration touch - Dec 10, 2026
 name: Job alerts
 
 on:
-  # Every 5 min, weekdays 6 AM-8 PM Pacific. GitHub cron is UTC, so these two lines cover
-  # that window in both winter (PST) and summer (PDT); the script skips the extra hour.
+  # Main trigger: cron-job.org calls workflow_dispatch every 5 min (GitHub's own scheduler
+  # skips most frequent runs). These GitHub schedules are only a backup.
+  # Weekdays 6 AM-8 PM Pacific, written in UTC for both PST and PDT; the script skips the extra hour.
   schedule:
     - cron: "*/5 13-23 * * 1-5"
     - cron: "*/5 0-3 * * 2-6"
@@ -11,6 +11,10 @@ on:
     inputs:
       test_ping:
         description: "Send a test notification to your phone"
+        type: boolean
+        default: false
+      respect_hours:
+        description: "Only check during active hours (the outside timer sets this)"
         type: boolean
         default: false
 
@@ -41,6 +45,7 @@ jobs:
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           TEST_NOTIFY: ${{ inputs.test_ping == true }}
+          RESPECT_HOURS: ${{ inputs.respect_hours == true }}
         run: python job_watcher.py
 
       - name: Save seen jobs
