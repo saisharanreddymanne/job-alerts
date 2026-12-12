@@ -36,11 +36,11 @@ GitHub's built-in scheduler skips most runs that are set for every 5 minutes. A 
 To change what counts, edit the `tools` and `themes` lists or the score thresholds in `config.json`. When you change the title rules, the roles already open are saved quietly, so you won't be flooded.
 
 ## Companies
-Checked every run (30): Amazon, Google, Apple, Microsoft, Netflix, Oracle, Salesforce, Workday, Airbnb, DoorDash, Stripe, Databricks, Anthropic, OpenAI, Snowflake, Palantir, Spotify, Block, Pinterest, Coinbase, Datadog, Cloudflare, Reddit, Figma, Roblox, Instacart, Lyft, Robinhood, MongoDB and Dropbox.
+Checked every run: Amazon, Google, Apple, Netflix, Oracle, Adobe, Cisco, Airbnb, DoorDash, Stripe, Databricks, Anthropic, OpenAI, Snowflake, Palantir, Spotify, Block, Pinterest, Coinbase, Datadog, Cloudflare, Reddit, Figma, Roblox, Instacart, Lyft, Robinhood, MongoDB and Dropbox. Adobe and Cisco are read from their own careers sites (careers.adobe.com, careers.cisco.com), not Workday.
 
-Checked in rotation, best effort (their Workday sites often rate-limit): NVIDIA, Broadcom, Cisco, Adobe, Intuit, Intel and PayPal. Salesforce and Workday are also in this rotation.
+Best effort: Microsoft's site often rate-limits. NVIDIA, Broadcom, Salesforce, Intel, PayPal and Workday only list jobs on Workday, which often rate-limits too. They're checked in rotation.
 
-Not possible: Meta, Tesla, IBM, AMD, Qualcomm, Uber and ServiceNow don't offer a feed this script can read. Set up job alerts on their careers sites instead.
+Not possible: Meta, Tesla, IBM, AMD, Qualcomm, Uber and ServiceNow. Intel's and PayPal's careers sites block automated visitors as well. Set up job alerts on these companies' careers sites instead.
 
 ## Good to know
 - GitHub doesn't guarantee schedule timing. Runs are often 5 to 15 minutes late.

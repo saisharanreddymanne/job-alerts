@@ -245,6 +245,38 @@ def http_text(url, timeout=25):
         return r.read().decode("utf-8", "replace")
 
 
+def _embedded_json(page, key):
+    """Pulls the JSON object that follows "key" in a page (Phenom career sites embed their data this way)."""
+    i = page.find(f'"{key}"')
+    if i < 0:
+        return None
+    obj, _ = json.JSONDecoder().raw_decode(page[page.find("{", i):])
+    return obj
+
+
+def fetch_phenom(site):
+    """Company career sites built on Phenom (careers.adobe.com, careers.cisco.com). Newest first."""
+    out = []
+    for q in site.get("queries", []):
+        url = f"{site['base']}/search-results?" + urllib.parse.urlencode({"keywords": q, "sortBy": "Most recent"})
+        data = _embedded_json(http_text(url), "eagerLoadRefineSearch")
+        if data is None:
+            raise ValueError(f"{site['name']} careers page layout changed")
+        for j in data.get("data", {}).get("jobs", []):
+            locs = j.get("multi_location") or [j.get("location", "")]
+            out.append({
+                "id": f"phenom:{site['name'].lower()}:{j['jobId']}",
+                "company": site["name"],
+                "title": j.get("title", ""),
+                "location": "; ".join(locs[:3]),
+                "url": f"{site['base']}/job/{j['jobId']}",
+                "posted": j.get("postedDate", ""),
+                "detail_page": f"{site['base']}/job/{j['jobId']}",
+            })
+        time.sleep(1.5)
+    return out
+
+
 def fetch_google(cfg):
     """Google Careers page embeds its results as JSON (AF_initDataCallback ds:1)."""
     out = []
@@ -359,6 +391,8 @@ def collect(cfg):
         tasks.append((c["name"], lambda c=c: fetch_lever(c)))
     for c in cfg.get("ashby", []):
         tasks.append((c["name"], lambda c=c: fetch_ashby(c)))
+    for c in cfg.get("phenom", []):
+        tasks.append((c["name"], lambda c=c: fetch_phenom(c)))
 
     all_jobs, failed, ok = [], [], []
     for name, fn in tasks:
@@ -386,6 +420,16 @@ def load_description(job):
     """Job description text. Fetched only for NEW matches, so it's a few calls per run."""
     if job.get("desc"):
         return html_to_text(job["desc"])
+    if job.get("detail_page"):
+        page = http_text(job["detail_page"])
+        for block in re.findall(r'<script type="application/ld\+json">(.*?)</script>', page, re.S):
+            try:
+                ld = json.loads(block)
+            except ValueError:
+                continue
+            if isinstance(ld, dict) and ld.get("description"):
+                return html_to_text(ld["description"])
+        return ""
     url = job.get("detail")
     if not url:
         return ""
@@ -491,6 +535,11 @@ def notify(job):
 
 
 # ---------------------------------------------------------------- main
+def source_of(job_id):
+    """'gh:stripe:123' -> 'gh:stripe', 'amazon:123' -> 'amazon': which feed a job came from."""
+    return job_id.rsplit(":", 1)[0] if job_id.count(":") >= 2 else job_id.split(":", 1)[0]
+
+
 def in_active_hours(cfg):
     """Only run on the configured days/hours (in your time zone). Manual runs always go."""
     win = cfg.get("active_hours")
@@ -513,18 +562,17 @@ def main():
         return
 
     first_run = not os.path.exists(SEEN_FILE)
-    seen, seeded, state_rules, pending = set(), set(), "", {}
+    seen, sources, state_rules, pending = set(), set(), "", {}
     if not first_run:
         with open(SEEN_FILE) as f:
             state = json.load(f)
-        if isinstance(state, list):          # older format: list of ids
-            seen = set(state)
-            seeded = {"Amazon", "Google", "Apple", "Microsoft", "Netflix", "Salesforce", "Adobe", "NVIDIA",
-                      "Stripe", "Airbnb", "Databricks"}
-        else:
-            seen, seeded = set(state["ids"]), set(state["companies"])
-            state_rules = state.get("rules", "")
-            pending = state.get("pending", {})
+        if isinstance(state, list):          # oldest format: list of ids
+            state = {"ids": state}
+        seen = set(state.get("ids", []))
+        # feeds we've already read once (older state files: work it out from the saved ids)
+        sources = set(state.get("sources") or {source_of(i) for i in seen})
+        state_rules = state.get("rules", "")
+        pending = state.get("pending", {})
 
     print("Fetching jobs...")
     jobs, failed, ok = collect(cfg)
@@ -540,13 +588,14 @@ def main():
         print(f"Matching rules changed - saving {len(new)} already-open roles without alerts.")
         seen.update(j["id"] for j in new)
         new = []
-    # A company checked successfully for the first time: save its current openings quietly
-    fresh = [j for j in new if j["company"] not in seeded]
+    # A feed read for the first time (new company, or a company moved to a new site): save its
+    # current openings quietly so you only hear about roles posted from now on.
+    fresh = [j for j in new if source_of(j["id"]) not in sources]
     if fresh and not first_run:
-        print(f"Newly added companies - saving {len(fresh)} existing roles without alerts: "
+        print(f"New job feeds - saving {len(fresh)} existing roles without alerts: "
               + ", ".join(sorted({j['company'] for j in fresh})))
         seen.update(j["id"] for j in fresh)
-    new = [j for j in new if j["company"] in seeded]
+    new = [j for j in new if source_of(j["id"]) in sources]
     print(f"{len(jobs)} jobs fetched, {len(candidates)} candidates, {len(new)} new to check")
     matches = candidates  # for the test message
 
@@ -606,9 +655,9 @@ def main():
         except Exception as e:
             print("  test notify failed:", e)
 
-    seeded.update(ok)
+    sources.update(source_of(j["id"]) for j in jobs)
     with open(SEEN_FILE, "w") as f:
-        json.dump({"ids": sorted(seen), "companies": sorted(seeded), "rules": rules,
+        json.dump({"ids": sorted(seen), "sources": sorted(sources), "rules": rules,
                    "pending": {k: v for k, v in pending.items() if k not in seen}}, f)
 
     if failed and not jobs:

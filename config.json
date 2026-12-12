@@ -237,18 +237,6 @@
       "site": "External_Career_Site"
     },
     {
-      "name": "Cisco",
-      "host": "cisco.wd5.myworkdayjobs.com",
-      "tenant": "cisco",
-      "site": "Cisco_Careers"
-    },
-    {
-      "name": "Adobe",
-      "host": "adobe.wd5.myworkdayjobs.com",
-      "tenant": "adobe",
-      "site": "external_experienced"
-    },
-    {
       "name": "Intel",
       "host": "intel.wd1.myworkdayjobs.com",
       "tenant": "intel",
@@ -361,5 +349,25 @@
       "board": "snowflake"
     }
   ],
-  "description_retries": 24
+  "description_retries": 24,
+  "phenom": [
+    {
+      "name": "Adobe",
+      "base": "https://careers.adobe.com/us/en",
+      "queries": [
+        "analyst",
+        "business intelligence",
+        "analytics"
+      ]
+    },
+    {
+      "name": "Cisco",
+      "base": "https://careers.cisco.com/global/en",
+      "queries": [
+        "analyst",
+        "business intelligence",
+        "analytics"
+      ]
+    }
+  ]
 }
