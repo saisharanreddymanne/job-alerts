@@ -1,17 +1,6 @@
 {
   "_help": "Title must contain an include keyword and no exclude keyword (whole words). New matches are then checked against the job description: roles asking for more than max_years_required years are skipped. Set exclude_senior_titles to true to also drop every 'Senior'/'Sr' title.",
-  "active_hours": {
-    "timezone": "America/Los_Angeles",
-    "weekdays": [
-      0,
-      1,
-      2,
-      3,
-      4
-    ],
-    "start_hour": 6,
-    "end_hour": 20
-  },
+  "active_hours": null,
   "include_keywords": [
     "business intelligence engineer",
     "bi engineer",

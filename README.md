@@ -1,6 +1,6 @@
 # Job alerts
 
-This checks big-tech career sites every 5 minutes, **weekdays 6 AM–8 PM Pacific**, and sends a phone notification for each new role that matches your keywords. You can change the days and hours under `active_hours` in `config.json`.
+This checks big-tech career sites every 5 minutes, around the clock, and sends a phone notification for each new role that matches your keywords. To limit checks to certain days and hours, set `active_hours` in `config.json`, for example `{"timezone": "America/Los_Angeles", "weekdays": [0,1,2,3,4], "start_hour": 6, "end_hour": 20}`.
 
 ## Setup (about 5 minutes)
 
