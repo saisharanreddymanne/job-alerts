@@ -50,15 +50,32 @@ def _http_json(url, data=None, timeout=25):
         return json.loads(r.read().decode("utf-8"))
 
 
-def title_matches(title, cfg):
-    """Whole-word, case-insensitive: any include keyword and no exclude keyword."""
-    def has(k):
-        return re.search(r"(?<![a-z0-9])" + re.escape(k.lower()) + r"(?![a-z0-9])", title.lower()) is not None
+def _has(text, k):
+    return re.search(r"(?<![a-z0-9])" + re.escape(k.lower()) + r"(?![a-z0-9])", text.lower()) is not None
+
+
+def title_excluded(title, cfg):
     exclude = list(cfg.get("exclude_keywords", []))
     if cfg.get("exclude_senior_titles"):
         exclude += ["senior", "sr", "sr."]
-    return (any(has(k) for k in cfg.get("include_keywords", []))
-            and not any(has(k) for k in exclude))
+    return any(_has(title, k) for k in exclude)
+
+
+def title_matches(title, cfg):
+    """Direct match: one of your target titles (Data Analyst, BIE, ...)."""
+    return (any(_has(title, k) for k in cfg.get("include_keywords", []))
+            and not title_excluded(title, cfg))
+
+
+def title_kind(title, cfg):
+    """'direct' for target titles, 'broad' for other analytics-type titles that need a resume check, else None."""
+    if title_excluded(title, cfg):
+        return None
+    if title_matches(title, cfg):
+        return "direct"
+    if any(_has(title, k) for k in cfg.get("resume_match", {}).get("broad_title_keywords", [])):
+        return "broad"
+    return None
 
 
 def location_ok(location, cfg):
@@ -245,7 +262,8 @@ def fetch_google(cfg):
                 "location": "; ".join(locs[:3]),
                 "url": f"https://www.google.com/about/careers/applications/jobs/results/{j[0]}",
                 "posted": "",
-                "desc": ((j[4] or [None, ""])[1] or "") + " " + ((j[19] or [None, ""])[1] or ""),
+                "desc": " ".join(((j[k] or [None, ""])[1] or "") for k in (3, 4, 19, 10)
+                                 if len(j) > k and isinstance(j[k], list) and len(j[k]) > 1),
             })
         time.sleep(1)
     return out
@@ -291,6 +309,8 @@ def fetch_microsoft(cfg):
                 "location": "; ".join((j.get("standardizedLocations") or j.get("locations") or [])[:3]),
                 "url": f"https://apply.careers.microsoft.com/careers/job/{j['id']}",
                 "posted": j.get("postedTs", ""),
+                "detail": ("https://apply.careers.microsoft.com/api/pcsx/position_details?"
+                           f"position_id={j['id']}&domain=microsoft.com&hl=en"),
             })
     return out
 
@@ -308,6 +328,7 @@ def fetch_netflix(cfg):
                 "location": j.get("location", "").replace(",", ", "),
                 "url": j.get("canonicalPositionUrl") or f"https://explore.jobs.netflix.net/careers/job/{j['id']}",
                 "posted": j.get("t_create", ""),
+                "detail": f"https://explore.jobs.netflix.net/api/apply/v2/jobs/{j['id']}?domain=netflix.com",
             })
         time.sleep(1)
     return out
@@ -368,7 +389,21 @@ def load_description(job):
     data = http_json(url)
     if "jobPostingInfo" in data:            # Workday
         return html_to_text(data["jobPostingInfo"].get("jobDescription", ""))
-    return html_to_text(data.get("content", ""))   # Greenhouse
+    if data.get("content"):                 # Greenhouse
+        return html_to_text(data["content"])
+    if data.get("job_description"):         # Netflix (Eightfold)
+        return html_to_text(data["job_description"])
+    longest = ""                            # anything else: the longest text field
+    stack = [data]
+    while stack:
+        o = stack.pop()
+        if isinstance(o, dict):
+            stack.extend(o.values())
+        elif isinstance(o, list):
+            stack.extend(o)
+        elif isinstance(o, str) and len(o) > len(longest):
+            longest = o
+    return html_to_text(longest) if len(longest) > 300 else ""
 
 
 YEARS_RE = re.compile(
@@ -385,27 +420,48 @@ def years_required(text):
     return None
 
 
-def skills_found(text, cfg):
-    t = (text or "").lower()
-    return [s for s in cfg.get("my_skills", [])
-            if re.search(r"(?<![a-z0-9])" + re.escape(s.lower()) + r"(?![a-z0-9])", t)]
+def resume_score(text, cfg):
+    """Tools from your resume count 2 points each, responsibilities/themes 1 point each."""
+    rm = cfg.get("resume_match", {})
+    tools = [s for s in rm.get("tools", []) if _has(text, s)]
+    themes = [s for s in rm.get("themes", []) if _has(text, s)]
+    return 2 * len(tools) + len(themes), tools, themes
 
 
-def assess(job, cfg):
-    """Returns (keep, note). Keeps the job when the description can't be read, so nothing is lost silently."""
+def fit_label(score, cfg):
+    rm = cfg.get("resume_match", {})
+    if score >= rm.get("strong_score", 14):
+        return "Strong"
+    if score >= rm.get("good_score", 9):
+        return "Good"
+    return "Fair"
+
+
+def assess(job, kind, cfg):
+    """Returns (keep, note). Reads the description, checks years asked and how well it matches your resume."""
+    rm = cfg.get("resume_match", {})
     try:
         text = load_description(job)
-    except Exception as e:
-        return True, "couldn't read description"
+    except Exception:
+        text = ""
+    if not text.strip():
+        # Can't read it: keep target titles (so nothing important is lost), drop broad ones.
+        return (kind == "direct"), "couldn't read description"
     yrs = years_required(text)
     max_y = cfg.get("max_years_required")
     if max_y is not None and yrs is not None and yrs > max_y:
         return False, f"asks {yrs}+ yrs"
-    skills = skills_found(text, cfg)
-    parts = [f"Asks {yrs}+ yrs" if yrs is not None else "Years not stated"]
-    if skills:
-        parts.append("Your skills: " + ", ".join(skills[:6]))
-    return True, " · ".join(parts)
+    score, tools, themes = resume_score(text, cfg)
+    need = rm.get("min_score_direct", 4) if kind == "direct" else rm.get("min_score_broad", 10)
+    if score < need:
+        return False, f"resume fit {score} < {need}"
+    parts = [f"Resume fit: {fit_label(score, cfg)} ({score})",
+             f"Asks {yrs}+ yrs" if yrs is not None else "Years not stated"]
+    note = " · ".join(parts)
+    hits = tools[:5] + themes[:3]
+    if hits:
+        note += "\nMatches: " + ", ".join(hits)
+    return True, note
 
 
 # ---------------------------------------------------------------- notify
@@ -451,7 +507,7 @@ def main():
         return
 
     first_run = not os.path.exists(SEEN_FILE)
-    seen, seeded = set(), set()
+    seen, seeded, state_rules = set(), set(), ""
     if not first_run:
         with open(SEEN_FILE) as f:
             state = json.load(f)
@@ -461,39 +517,60 @@ def main():
                       "Stripe", "Airbnb", "Databricks"}
         else:
             seen, seeded = set(state["ids"]), set(state["companies"])
+            state_rules = state.get("rules", "")
 
     print("Fetching jobs...")
     jobs, failed, ok = collect(cfg)
-    matches = [j for j in jobs if title_matches(j["title"], cfg) and location_ok(j["location"], cfg)]
-    new = [j for j in matches if j["id"] not in seen]
+    kinds = {j["id"]: title_kind(j["title"], cfg) for j in jobs}
+    candidates = [j for j in jobs if kinds[j["id"]] and location_ok(j["location"], cfg)]
+    new = [j for j in candidates if j["id"] not in seen]
+
+    # When the matching rules change, the roles already open are saved quietly (no flood of old roles).
+    rules = json.dumps([cfg.get("include_keywords"), cfg.get("resume_match", {}).get("broad_title_keywords")],
+                       sort_keys=True)
+    rules_changed = state_rules is not None and state_rules != rules
+    if rules_changed and not first_run:
+        print(f"Matching rules changed - saving {len(new)} already-open roles without alerts.")
+        seen.update(j["id"] for j in new)
+        new = []
     # A company checked successfully for the first time: save its current openings quietly
     fresh = [j for j in new if j["company"] not in seeded]
     if fresh and not first_run:
         print(f"Newly added companies - saving {len(fresh)} existing roles without alerts: "
               + ", ".join(sorted({j['company'] for j in fresh})))
+        seen.update(j["id"] for j in fresh)
     new = [j for j in new if j["company"] in seeded]
-    print(f"{len(jobs)} jobs fetched, {len(matches)} match, {len(new)} new")
+    print(f"{len(jobs)} jobs fetched, {len(candidates)} candidates, {len(new)} new to check")
+    matches = candidates  # for the test message
 
     if first_run:
-        print("First run: saving current matches as 'already seen' (no notifications).")
+        print("First run: saving current roles as 'already seen' (no notifications).")
+        seen.update(j["id"] for j in candidates)
         if NTFY_TOPIC:
             try:
-                notify({"company": "job-alerts", "title": f"Watcher is live. Tracking {len(matches)} current matching roles.",
+                notify({"company": "job-alerts", "title": f"Watcher is live. Tracking {len(candidates)} current roles.",
                         "location": "You'll get a ping for each new one.", "url": "https://ntfy.sh"})
             except Exception as e:
                 print("  notify failed:", e)
     else:
         sent = 0
+        budget = cfg.get("resume_match", {}).get("max_checks_per_run", 60)
         for j in new:
-            keep, note = assess(j, cfg)
+            if budget <= 0:   # leftovers are checked next run
+                break
+            budget -= 1
+            kind = kinds[j["id"]]
+            keep, note = assess(j, kind, cfg)
+            seen.add(j["id"])
             if not keep:
                 print(f"  skip {j['company']}: {j['title']} ({note})")
                 continue
-            if sent >= 15:  # cap per run so a bad keyword can't spam you
-                break
+            if sent >= 15:    # cap per run so a bad rule can't spam you
+                print(f"  (cap reached) {j['company']}: {j['title']}")
+                continue
             j["note"] = note
             sent += 1
-            print(f"  NEW  {j['company']}: {j['title']} ({j['location']}) [{note}] {j['url']}")
+            print(f"  NEW  [{kind}] {j['company']}: {j['title']} ({j['location']}) [{note}] {j['url']}")
             try:
                 notify(j)
                 time.sleep(0.5)
@@ -507,10 +584,9 @@ def main():
         except Exception as e:
             print("  test notify failed:", e)
 
-    seen.update(j["id"] for j in matches)
     seeded.update(ok)
     with open(SEEN_FILE, "w") as f:
-        json.dump({"ids": sorted(seen), "companies": sorted(seeded)}, f)
+        json.dump({"ids": sorted(seen), "companies": sorted(seeded), "rules": rules}, f)
 
     if failed and not jobs:
         sys.exit("Every source failed - check network/endpoints.")

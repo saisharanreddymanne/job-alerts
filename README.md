@@ -25,16 +25,15 @@ GitHub's built-in scheduler skips most runs that are set for every 5 minutes. A 
    - **Request body:** `{"ref":"main","inputs":{"respect_hours":"true"}}`
 3. Save, then click **Test run**. A response of **204** means it worked, and a new run appears under Actions.
 
-## Customize (`config.json`)
-- `max_years_required` (default 5): skips roles whose description asks for more years than this. If the description doesn't say, the role is kept.
-- `exclude_senior_titles`: set to `true` to drop every Senior/Sr title regardless of years.
-- `my_skills`: each alert lists which of these the job description mentions.
-- `include_keywords` / `exclude_keywords`: whole-word title matching. Add `"business intelligence"` to also catch BI Analyst roles.
-- `countries`: remove the list to see roles in every country.
-- Add companies:
-  - **Greenhouse:** if the jobs page URL looks like `boards.greenhouse.io/<board>`, add `{ "name": "...", "board": "<board>" }`.
-  - **Lever:** for `jobs.lever.co/<company>`, add `{ "name": "...", "company": "<company>" }`.
-  - **Workday:** for `<host>/en-US/<site>`, the `tenant` is the first part of the host.
+## How matching works
+1. **Title.** A role is considered if its title is one of your target titles (`include_keywords`), or another analytics-type title (`resume_match.broad_title_keywords`: analyst, analytics, insights, data scientist, …). Titles containing `exclude_keywords` are skipped.
+2. **Description.** For each new role, the script reads the job description:
+   - Roles asking for more than `max_years_required` years (5) are skipped.
+   - Each mention of one of your resume tools (SQL, Python, Looker, Tableau, BigQuery, …) scores 2 points, and each responsibility (funnel, KPI, dashboards, root cause, stakeholders, …) scores 1 point.
+   - Target titles need `min_score_direct` (4) points. Other titles need `min_score_broad` (12) points, so a role with a different name still gets through when its work matches your resume.
+3. Each alert shows the fit (Fair / Good / Strong, with the score), the years asked, and the resume terms it matched.
+
+To change what counts, edit the `tools` and `themes` lists or the score thresholds in `config.json`. When you change the title rules, the roles already open are saved quietly, so you won't be flooded.
 
 ## Companies
 Checked every run (30): Amazon, Google, Apple, Microsoft, Netflix, Oracle, Salesforce, Workday, Airbnb, DoorDash, Stripe, Databricks, Anthropic, OpenAI, Snowflake, Palantir, Spotify, Block, Pinterest, Coinbase, Datadog, Cloudflare, Reddit, Figma, Roblox, Instacart, Lyft, Robinhood, MongoDB and Dropbox.
