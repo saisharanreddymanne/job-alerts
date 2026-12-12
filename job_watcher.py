@@ -90,8 +90,11 @@ def _one_location_ok(location, cfg):
     if not countries or not location:
         return True
     loc = location.lower().strip()
-    if any(w in loc for w in NON_US):
+    if any(re.search(r"(?<![a-z])" + re.escape(w) + r"(?![a-z])", loc.replace("new mexico", "nm"))
+           for w in NON_US):
         return False
+    if re.fullmatch(r"(fully |100% )?(remote|anywhere|flexible)", loc):  # no country given: let the description decide
+        return True
     if re.fullmatch(r"\d+ locations", loc):  # Workday multi-location: can't tell, keep it
         return True
     if any(re.search(r"(?<![a-z])" + re.escape(c.lower()) + r"(?![a-z])", loc) for c in countries):
@@ -386,7 +389,7 @@ def load_description(job):
     url = job.get("detail")
     if not url:
         return ""
-    data = http_json(url)
+    data = http_json(url, retries=1)
     if "jobPostingInfo" in data:            # Workday
         return html_to_text(data["jobPostingInfo"].get("jobDescription", ""))
     if data.get("content"):                 # Greenhouse
@@ -559,8 +562,10 @@ def main():
     else:
         sent = 0
         budget = cfg.get("resume_match", {}).get("max_checks_per_run", 60)
+        deadline = time.time() + cfg.get("max_check_seconds", 180)
         for j in new:
-            if budget <= 0:   # leftovers are checked next run
+            if budget <= 0 or time.time() > deadline:   # leftovers are checked next run
+                print(f"  check budget used up - {len(new)} new roles, the rest wait for the next run")
                 break
             budget -= 1
             kind = kinds[j["id"]]
@@ -576,22 +581,23 @@ def main():
                     print(f"  retry later {j['company']}: {j['title']} ({note}, try {tries}/{max_tries})")
                     pending[j["id"]] = tries
                 continue
-            seen.add(j["id"])
             pending.pop(j["id"], None)
             if not keep:
+                seen.add(j["id"])
                 print(f"  skip {j['company']}: {j['title']} ({note})")
                 continue
-            if sent >= 15:    # cap per run so a bad rule can't spam you
-                print(f"  (cap reached) {j['company']}: {j['title']}")
+            if sent >= 15:    # cap per run so a bad rule can't spam you; the rest go out next run
+                print(f"  (cap reached, next run) {j['company']}: {j['title']}")
                 continue
             j["note"] = note
-            sent += 1
             print(f"  NEW  [{kind}] {j['company']}: {j['title']} ({j['location']}) [{note}] {j['url']}")
             try:
                 notify(j)
+                seen.add(j["id"])   # only marked as done once the phone notification went out
+                sent += 1
                 time.sleep(0.5)
             except Exception as e:
-                print("  notify failed:", e)
+                print("  notify failed, will retry next run:", e)
 
     if os.environ.get("TEST_NOTIFY") == "true" and not first_run:
         try:

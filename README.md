@@ -28,7 +28,7 @@ GitHub's built-in scheduler skips most runs that are set for every 5 minutes. A 
 ## How matching works
 1. **Title.** A role is considered if its title is one of your target titles (`include_keywords`), or another analytics-type title (`resume_match.broad_title_keywords`: analyst, analytics, insights, data scientist, …). Titles containing `exclude_keywords` are skipped.
 2. **Description.** For each new role, the script reads the job description:
-   - Roles asking for more than `max_years_required` years (4) are skipped.
+   - Roles asking for more than `max_years_required` years (5) are skipped.
    - Each mention of one of your resume tools (SQL, Python, Looker, Tableau, BigQuery, …) scores 2 points, and each responsibility (funnel, KPI, dashboards, root cause, stakeholders, …) scores 1 point.
    - Target titles need `min_score_direct` (4) points. Other titles need `min_score_broad` (12) points, so a role with a different name still gets through when its work matches your resume.
 3. Each alert shows the fit (Fair / Good / Strong, with the score), the years asked, and the resume terms it matched.
