@@ -61,7 +61,7 @@
     "vp"
   ],
   "exclude_senior_titles": false,
-  "max_years_required": 5,
+  "max_years_required": 4,
   "resume_match": {
     "broad_title_keywords": [
       "analyst",
