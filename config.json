@@ -28,12 +28,15 @@
     "accounts payable",
     "accounts receivable",
     "architect",
+    "benefits",
     "clinical",
     "co-op",
+    "compensation",
     "cyber",
     "director",
     "entry level",
     "financial analyst",
+    "fp&a",
     "hardware",
     "hardware engineer",
     "head",
@@ -48,8 +51,10 @@
     "recruiter",
     "recruiting coordinator",
     "sales development",
+    "sap",
     "security",
     "software engineer",
+    "sox",
     "staff",
     "tax",
     "threat",
@@ -355,5 +360,6 @@
       "name": "Snowflake",
       "board": "snowflake"
     }
-  ]
+  ],
+  "description_retries": 24
 }

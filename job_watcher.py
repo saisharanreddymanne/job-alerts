@@ -407,14 +407,17 @@ def load_description(job):
 
 
 YEARS_RE = re.compile(
-    r"(?<![\d.])(\d{1,2})\s*(?:\+|plus)?\s*(?:(?:-|–|to)\s*\d{1,2}\s*)?\+?\s*years?(?:'|’)?\s+(?:of\b|experience|exp\b|work|professional|relevant|in\b)",
+    r"(?:(?<![\d.])(\d{1,2})\s*(?:\+|plus|or more)\s*(?:years?|yrs?)\b"          # 8+ years ..., 5 plus yrs
+    r"|(?:at least|minimum of|min\.? of|minimum)\s+(\d{1,2})\s*(?:years?|yrs?)\b"   # at least 5 years
+    r"|(?<![\d.])(\d{1,2})\s*(?:(?:-|–|to)\s*\d{1,2}\s*)?(?:years?|yrs?)(?:'|’)?\s+"
+    r"(?:of\b|experience|exp\b|work|professional|relevant|in\b|designing|developing|building|working))",
     re.I)
 
 
 def years_required(text):
     """First 'N+ years ... experience' in the posting = the main requirement. None if not stated."""
     for m in YEARS_RE.finditer(text or ""):
-        n = int(m.group(1))
+        n = int(next(g for g in m.groups() if g))
         if 1 <= n <= 15:
             return n
     return None
@@ -445,8 +448,8 @@ def assess(job, kind, cfg):
     except Exception:
         text = ""
     if not text.strip():
-        # Can't read it: keep target titles (so nothing important is lost), drop broad ones.
-        return (kind == "direct"), "couldn't read description"
+        # Can't read it (site blocked or page gone): never alert blind. The caller retries on later runs.
+        return None, "couldn't read description"
     yrs = years_required(text)
     max_y = cfg.get("max_years_required")
     if max_y is not None and yrs is not None and yrs > max_y:
@@ -507,7 +510,7 @@ def main():
         return
 
     first_run = not os.path.exists(SEEN_FILE)
-    seen, seeded, state_rules = set(), set(), ""
+    seen, seeded, state_rules, pending = set(), set(), "", {}
     if not first_run:
         with open(SEEN_FILE) as f:
             state = json.load(f)
@@ -518,6 +521,7 @@ def main():
         else:
             seen, seeded = set(state["ids"]), set(state["companies"])
             state_rules = state.get("rules", "")
+            pending = state.get("pending", {})
 
     print("Fetching jobs...")
     jobs, failed, ok = collect(cfg)
@@ -561,7 +565,19 @@ def main():
             budget -= 1
             kind = kinds[j["id"]]
             keep, note = assess(j, kind, cfg)
+            if keep is None:
+                tries = pending.get(j["id"], 0) + 1
+                max_tries = cfg.get("description_retries", 24)
+                if tries >= max_tries:
+                    print(f"  gave up {j['company']}: {j['title']} (description unreadable after {tries} tries)")
+                    seen.add(j["id"])
+                    pending.pop(j["id"], None)
+                else:
+                    print(f"  retry later {j['company']}: {j['title']} ({note}, try {tries}/{max_tries})")
+                    pending[j["id"]] = tries
+                continue
             seen.add(j["id"])
+            pending.pop(j["id"], None)
             if not keep:
                 print(f"  skip {j['company']}: {j['title']} ({note})")
                 continue
@@ -586,7 +602,8 @@ def main():
 
     seeded.update(ok)
     with open(SEEN_FILE, "w") as f:
-        json.dump({"ids": sorted(seen), "companies": sorted(seeded), "rules": rules}, f)
+        json.dump({"ids": sorted(seen), "companies": sorted(seeded), "rules": rules,
+                   "pending": {k: v for k, v in pending.items() if k not in seen}}, f)
 
     if failed and not jobs:
         sys.exit("Every source failed - check network/endpoints.")
